@@ -567,6 +567,7 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
         .select('*')
         .order('created_at', { ascending: true })
       
+      if (error) console.warn("Failed to fetch messages:", error)
       if (data) setMessages(data)
     }
 
