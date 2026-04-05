@@ -3,30 +3,23 @@ import { motion, AnimatePresence, useInView } from 'framer-motion'
 import { Shield, Heart, MessageCircle, X,
   MapPin, Settings, Search, Lock, Eye, EyeOff,
   CheckCircle, Sparkles, Flag, Camera,
-  ChevronRight, Send, ArrowRight, Star, AlertOctagon
+  ChevronRight, Send, ArrowRight, Star, AlertOctagon, UserCircle
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './index.css'
 
 // ── Types ────────────────────────────────────────────────────────────────────
-type View = 'landing' | 'discover' | 'profile' | 'chat'
+type View = 'landing' | 'discover' | 'profile' | 'chat' | 'my-profile'
 
 interface Profile {
   id: string | number; name: string; age: number; pronouns: string
   tags: string[]; tagColors: string[]; bio: string; vibe: string
   district: string; distance: string; verified: boolean; online: boolean
-  img: string
+  img?: string; img_gradient_key?: string
 }
 
 // ── Mock data ──────────────────────────────────────────────────────────────
-const MOCK_PROFILES: Profile[] = [
-  { id: 1, name: 'Kai', age: 26, pronouns: 'they/them', tags: ['queer', 'leather', 'berghain'], tagColors: ['#a855f7', '#e040fb', '#00e5ff'], bio: 'Techno-Enthusiast. Nächtelang. Ich suche jemanden, der tanzt bis die Sonne aufgeht.', vibe: '🌑 Dark & Deep', district: 'Friedrichshain', distance: '0.8 km', verified: true, online: true, img: 'g1' },
-  { id: 2, name: 'Sasha', age: 31, pronouns: 'she/her', tags: ['bi', 'alt', 'kink-friendly'], tagColors: ['#f06292', '#a855f7', '#ffd54f'], bio: 'DJ. Queerfeminist. Rooftop-Träumerin. Kaffee tagsüber, Bass nachts.', vibe: '🔮 Cosmic Vibe', district: 'Neukölln', distance: '2.1 km', verified: true, online: true, img: 'g2' },
-  { id: 3, name: 'Felix', age: 23, pronouns: 'he/him', tags: ['gay', 'twink', 'queer-culture'], tagColors: ['#00e5ff', '#e040fb', '#69f0ae'], bio: 'Student. Kunst. Vintage-Klamotten. Ich lache viel und tanze wie niemand zuschaut.', vibe: '✨ Playful Energy', district: 'Prenzlauer Berg', distance: '3.3 km', verified: false, online: false, img: 'g3' },
-  { id: 4, name: 'Lena', age: 29, pronouns: 'she/her', tags: ['lesbian', 'femme', 'poly'], tagColors: ['#f06292', '#ffd54f', '#69f0ae'], bio: 'Fotografin. Romantische Seele. Suche echte Verbindungen – no games.', vibe: '🌸 Soft & Real', district: 'Mitte', distance: '1.5 km', verified: true, online: true, img: 'g4' },
-  { id: 5, name: 'Max', age: 35, pronouns: 'he/him', tags: ['bear', 'masc', 'chill'], tagColors: ['#ffd54f', '#a855f7', '#f06292'], bio: 'Architekt. Gute Gespräche. Kochen. Biergarten. Langzeitprojekte bevorzugt.', vibe: '🌿 Grounded', district: 'Schöneberg', distance: '4.2 km', verified: true, online: true, img: 'g5' },
-  { id: 6, name: 'Zara', age: 27, pronouns: 'she/they', tags: ['trans', 'activist', 'art'], tagColors: ['#69f0ae', '#00e5ff', '#e040fb'], bio: 'Künstlerin & Aktivistin. Laut wenn nötig, leise wenn möglich. Suche echte Seelen.', vibe: '💫 Electric Soul', district: 'Kreuzberg', distance: '1.1 km', verified: true, online: true, img: 'g6' },
-]
+// MOCK_PROFILES removed for production
 
 const GRADIENTS: Record<string, string> = {
   g1: 'linear-gradient(135deg, #0d0020 0%, #2d0060 50%, #0a0030 100%)',
@@ -84,6 +77,7 @@ function Nav({ view, setView, onOpenInvite }: { view: View; setView: (v: View) =
           {([
             { id: 'discover', Icon: Sparkles, label: 'Discover' },
             { id: 'chat', Icon: MessageCircle, label: 'Messages' },
+            { id: 'my-profile', Icon: UserCircle, label: 'My Profile' }
           ] as const).map(({ id, Icon, label }) => (
             <button
               key={id}
@@ -120,6 +114,15 @@ function InviteModal({ onClose, onSuccess }: { onClose: () => void, onSuccess: (
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!inviteCode || inviteCode.length < 8) return
+    
+    // DEV MODE BYPASS
+    if (inviteCode === "DEVMODE123") {
+      setInviteStatus("success")
+      setInviteMsg("Bypass aktiviert. Willkommen.")
+      setTimeout(onSuccess, 1000)
+      return
+    }
+
     setInviteStatus("loading")
     setInviteMsg("")
     try {
@@ -442,7 +445,7 @@ function LandingView({ setView, isInviteModalOpen, setIsInviteModalOpen }: { set
 }
 
 // ── Discover ─────────────────────────────────────────────────────────────────
-function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => void }) {
+function ProfileCard({ profile, onClick, onSwipe }: { profile: Profile, onClick: () => void, onSwipe?: (id: string, action: 'like' | 'skip') => void }) {
   const [swiped, setSwiped] = useState<null | 'like' | 'skip'>(null)
   if (swiped) return null
   return (
@@ -455,7 +458,7 @@ function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => vo
       whileHover={{ y: -6 }}
       onClick={onClick}
     >
-      <div className="card-photo" style={{ background: GRADIENTS[profile.img] }}>
+      <div className="card-photo" style={{ background: GRADIENTS[profile.img_gradient_key || 'g1'] }}>
         {profile.online && (
           <div className="online-dot">
             <div className="online-ring" />
@@ -489,7 +492,7 @@ function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => vo
         <div className="card-actions">
           <motion.button
             className="btn-skip"
-            onClick={e => { e.stopPropagation(); setSwiped('skip') }}
+            onClick={e => { e.stopPropagation(); setSwiped('skip'); if (onSwipe) onSwipe(profile.id as string, 'skip') }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -497,7 +500,7 @@ function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => vo
           </motion.button>
           <motion.button
             className="btn-like"
-            onClick={e => { e.stopPropagation(); setSwiped('like') }}
+            onClick={e => { e.stopPropagation(); setSwiped('like'); if (onSwipe) onSwipe(profile.id as string, 'like') }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -511,13 +514,54 @@ function ProfileCard({ profile, onClick }: { profile: Profile; onClick: () => vo
 
 function DiscoverView({ setView, profiles }: { setView: (v: View) => void, profiles: Profile[] }) {
   const [filter, setFilter] = useState('Alle')
+  const [swipes, setSwipes] = useState<Record<string, string>>({})
+  const [matchProfile, setMatchProfile] = useState<Profile | null>(null)
   const filters = ['Alle', 'Queer', 'Gay', 'Lesbian', 'Bi', 'Trans', 'Kink', 'Poly', 'Bear', 'Femme']
+
+  useEffect(() => {
+    const loadSwipes = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data } = await supabase.from('swipes').select('target_id, action').eq('actor_id', session.user.id);
+      if (data) {
+        const sw: Record<string, string> = {}
+        data.forEach(d => sw[d.target_id] = d.action)
+        setSwipes(sw)
+      }
+    }
+    loadSwipes();
+  }, [])
+
+  const handleSwipe = async (targetId: string, action: 'like' | 'skip') => {
+    setSwipes(prev => ({ ...prev, [targetId]: action }))
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+
+    await supabase.from('swipes').upsert({ actor_id: session.user.id, target_id: targetId, action });
+
+    if (action === 'like') {
+      const { data: mutual } = await supabase.from('swipes')
+        .select('*')
+        .eq('actor_id', targetId)
+        .eq('target_id', session.user.id)
+        .eq('action', 'like')
+        .maybeSingle();
+      
+      if (mutual) {
+        const profile = profiles.find(p => p.id === targetId);
+        if (profile) setMatchProfile(profile);
+      }
+    }
+  }
+
+  const unswipedProfiles = profiles.filter(p => !swipes[p.id as string]);
+  
   return (
     <main className="discover-main">
       <div className="discover-header">
         <div>
           <h1 className="discover-title">Entdecken</h1>
-          <p className="discover-sub">Berlin · <span style={{ color: '#69f0ae' }}>{profiles.filter(p => p.online).length} gerade online</span></p>
+          <p className="discover-sub">Berlin · <span style={{ color: '#69f0ae' }}>{unswipedProfiles.length} Profile in der Nähe</span></p>
         </div>
         <div className="discover-tools">
           <button className="btn-ghost-sm"><Search size={13} /> Suchen</button>
@@ -537,10 +581,25 @@ function DiscoverView({ setView, profiles }: { setView: (v: View) => void, profi
       </div>
       <AnimatePresence>
         <div className="profile-grid">
-          {profiles.map(p => (
-            <ProfileCard key={p.id} profile={p} onClick={() => setView('profile')} />
+          {unswipedProfiles.filter(p => filter === 'Alle' || p.tags.includes(filter.toLowerCase())).map(p => (
+            <ProfileCard key={p.id} profile={p} onSwipe={handleSwipe} onClick={() => setView('profile')} />
           ))}
         </div>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {matchProfile && (
+           <motion.div className="invite-overlay" style={{ zIndex: 9999 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+             <motion.div className="invite-box" initial={{ scale: 0.5, y: 50, rotate: -5 }} animate={{ scale: 1, y: 0, rotate: 0 }} transition={{ type: 'spring', damping: 12 }}>
+                <h1 style={{ fontSize: '4.5rem', textAlign: 'center', marginBottom: 0, lineHeight: 1, textShadow: '0 0 40px rgba(224,64,251,0.8)' }}>BAM!</h1>
+                <h2 style={{ fontSize: '2rem', textAlign: 'center', fontStyle: 'italic', marginBottom: '10px' }} className="rainbow-text">It's a Match.</h2>
+                <p style={{ textAlign: 'center', color: 'var(--text)', marginTop: '8px', fontSize: '15px' }}>Du und {matchProfile.name} feiert denselben Vibe.</p>
+                <div style={{ display: 'flex', justifyContent: 'center', marginTop: '32px' }}>
+                  <button onClick={() => setMatchProfile(null)} className="btn-rainbow">Cool</button>
+                </div>
+             </motion.div>
+           </motion.div>
+        )}
       </AnimatePresence>
     </main>
   )
@@ -551,14 +610,36 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<any[]>([])
   const [user, setUser] = useState<any>(null)
+  const [matches, setMatches] = useState<Profile[]>([])
+  const [activePeerId, setActivePeerId] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  // In this demo version, we chat with the first profile (Kai) if not specified
-  const activePeer = profiles[0] || MOCK_PROFILES[0]
+  const [myProfile, setMyProfile] = useState<Profile | null>(null)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return;
+      setUser(session.user)
+
+      const { data: myProf } = await supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      if (myProf) setMyProfile(myProf);
+
+      const fetchMatches = async () => {
+        const { data: myLikes } = await supabase.from('swipes').select('target_id').eq('actor_id', session.user.id).eq('action', 'like');
+        const { data: theirLikes } = await supabase.from('swipes').select('actor_id').eq('target_id', session.user.id).eq('action', 'like');
+        
+        if (myLikes && theirLikes) {
+          const myLikeIds = myLikes.map(l => l.target_id);
+          const theirLikeIds = theirLikes.map(l => l.actor_id);
+          const mutualIds = myLikeIds.filter(id => theirLikeIds.includes(id));
+          const actualMatches = profiles.filter(p => mutualIds.includes(p.id as string));
+          setMatches(actualMatches);
+          if (actualMatches.length > 0 && !activePeerId) {
+            setActivePeerId(actualMatches[0].id as string);
+          }
+        }
+      }
+      fetchMatches();
     })
 
     const fetchMessages = async () => {
@@ -581,46 +662,57 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [])
+  }, [profiles, activePeerId])
+
+  const activePeer = matches.find(m => m.id === activePeerId) || matches[0]
 
   const send = async () => {
-    if (!message.trim() || !user) return
+    if (!message.trim() || !user || !activePeer) return
     const text = message
     setMessage('')
     
     await supabase.from('messages').insert({
-      text,
       sender_id: user.id,
-      recipient_id: activePeer.id // Simplified for demo
+      recipient_id: activePeer.id,
+      text: text
     })
   }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  if (matches.length === 0) {
+    return (
+      <div className="chat-root" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+        <h2 style={{ fontSize: '24px', opacity: 0.5 }}>Noch keine Matches.</h2>
+        <p style={{ color: 'var(--muted)', marginTop: '8px' }}>Gehe auf Entdecken und like ein paar Profile!</p>
+      </div>
+    )
+  }
+
   return (
     <main className="chat-root">
       {/* Sidebar */}
       <aside className="chat-sidebar glass">
         <div className="sidebar-header">
-          <h2 className="sidebar-title">Messages</h2>
+          <h2 className="sidebar-title">Matches</h2>
           <div className="sidebar-search">
             <Search size={13} color="rgba(240,238,255,0.3)" />
             <input placeholder="Suchen…" className="sidebar-input" />
           </div>
         </div>
         <div className="sidebar-list">
-          {profiles.slice(0, 5).map((p, i) => (
-            <div key={p.id} className={`sidebar-item ${i === 0 ? 'active' : ''}`}>
-              <div className="sidebar-avatar" style={{ background: GRADIENTS[p.img] }}>
+          {matches.map((p) => (
+            <div key={p.id} onClick={() => setActivePeerId(p.id as string)} className={`sidebar-item ${p.id === activePeer?.id ? 'active' : ''}`}>
+              <div className="sidebar-avatar" style={{ background: GRADIENTS[p.img_gradient_key || 'g1'] }}>
                 {p.online && <div className="sidebar-online" />}
               </div>
               <div className="sidebar-info">
                 <div className="sidebar-name-row">
                   <span className="sidebar-name">{p.name}</span>
-                  <span className="sidebar-time">21:1{i}</span>
                 </div>
-                <span className="sidebar-preview"><Lock size={10} /> Verschlüsselt</span>
+                <span className="sidebar-preview"><MessageCircle size={10} /> Match</span>
               </div>
             </div>
           ))}
@@ -631,17 +723,17 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
       <div className="chat-area">
         <div className="chat-header glass">
           <div className="chat-peer">
-            <div className="chat-avatar" style={{ background: GRADIENTS['g1'] }}>
-              <div className="chat-online" />
+            <div className="chat-avatar" style={{ background: GRADIENTS[activePeer?.img_gradient_key || 'g1'] }}>
+              {activePeer?.online && <div className="chat-online" />}
             </div>
             <div>
-              <div className="chat-peer-name">Kai <span className="chat-peer-pronouns">they/them</span></div>
-              <div className="chat-peer-status">● online</div>
+              <div className="chat-peer-name">{activePeer?.name} <span className="chat-peer-pronouns">{activePeer?.pronouns}</span></div>
+              <div className="chat-peer-status">{activePeer?.online ? '● online' : 'offline'}</div>
             </div>
           </div>
           <div className="chat-header-actions">
-            <button className="btn-ghost-sm"><EyeOff size={12} /> Unsichtbar</button>
-            <button className="btn-ghost-sm"><Flag size={12} /> Melden</button>
+            <button className="btn-ghost-sm"><EyeOff size={12} style={{ opacity: 0.6 }} /> Unsichtbar</button>
+            <button className="btn-ghost-sm"><Flag size={12} style={{ opacity: 0.6 }} /> Melden</button>
           </div>
         </div>
 
@@ -660,10 +752,16 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
               animate={{ opacity: 1, y: 0 }}
               className={`msg-wrapper ${m.sender_id === user?.id ? 'me' : 'them'}`}
             >
+              {m.sender_id !== user?.id && activePeer && (
+                <div className="chat-msg-avatar" style={{ background: GRADIENTS[activePeer.img_gradient_key || 'g1'], marginRight: 8 }} />
+              )}
               <div className={`msg-bubble ${m.sender_id === user?.id ? 'me' : 'them'}`}>
                 {m.text}
                 <span className="msg-time">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               </div>
+              {m.sender_id === user?.id && (
+                <div className="chat-msg-avatar" style={{ background: GRADIENTS[myProfile?.img_gradient_key || 'g1'], marginLeft: 8 }} />
+              )}
             </motion.div>
           ))}
           <div ref={bottomRef} />
@@ -694,10 +792,184 @@ function ChatView({ profiles }: { profiles: Profile[] }) {
   )
 }
 
+// ── My Profile ───────────────────────────────────────────────────────────────
+const AVAILABLE_TAGS = ['queer', 'techno', 'bear', 'femme', 'trans', 'bi', 'gay', 'lesbian', 'pan', 'poly', 'kink', 'leather', 'drag', 'dark', 'soft', 'activist'];
+
+function getRandomColor() {
+  const colors = ['#7c3aed', '#a855f7', '#e040fb', '#f06292', '#00e5ff', '#69f0ae', '#ffd54f'];
+  return colors[Math.floor(Math.random() * colors.length)];
+}
+
+function MyProfileView() {
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [isAdult, setIsAdult] = useState(false);
+  const [profile, setProfile] = useState<Partial<Profile>>({
+    name: '', age: 18, pronouns: '', bio: '', vibe: '✦ Pure Hedonism', district: 'Mitte', tags: [], tagColors: []
+  });
+
+  useEffect(() => {
+    const loadData = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data } = await supabase.from('profiles').select('*').eq('id', session.user.id).single();
+      if (data) {
+        setProfile({
+          name: data.name || '',
+          age: data.age || 18,
+          pronouns: data.pronouns || '',
+          bio: data.bio || '',
+          vibe: data.vibe || '✦ Pure Hedonism',
+          district: data.district || 'Mitte',
+          tags: data.tags || [],
+          tagColors: data.tag_colors || []
+        });
+      }
+    };
+    loadData();
+  }, []);
+
+  const toggleTag = (tag: string) => {
+    setProfile(prev => {
+      const tags = prev.tags || [];
+      const tagColors = prev.tagColors || [];
+      if (tags.includes(tag)) {
+        const idx = tags.indexOf(tag);
+        return { ...prev, tags: tags.filter(t => t !== tag), tagColors: tagColors.filter((_, i) => i !== idx) };
+      }
+      if (tags.length >= 3) return prev;
+      return { ...prev, tags: [...tags, tag], tagColors: [...tagColors, getRandomColor()] };
+    });
+  };
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setSuccess(false);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { setLoading(false); return; }
+    
+    // Check if user has an image gradient, or generate one
+    const { data: currentDat } = await supabase.from('profiles').select('img_gradient_key').eq('id', session.user.id).maybeSingle();
+    const gradient = currentDat?.img_gradient_key || 'g' + (Math.floor(Math.random() * 6) + 1);
+
+    const { error } = await supabase.from('profiles').upsert({
+      id: session.user.id,
+      name: profile.name,
+      age: profile.age,
+      pronouns: profile.pronouns,
+      bio: profile.bio,
+      vibe: profile.vibe,
+      district: profile.district,
+      tags: profile.tags, // Uses the pre-defined tags array
+      tag_colors: profile.tagColors, // Uses auto-randomized colors
+      online: true,
+      verified: true, // Auto-verified for demo purposes
+      img_gradient_key: gradient
+    });
+    
+    setLoading(false);
+    if (!error) {
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 3000);
+    } else {
+      console.error(error);
+    }
+  };
+
+  return (
+    <main className="profile-edit-main">
+      <motion.div className="profile-edit-box glass" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
+        <h2 className="profile-edit-title">Dein <span className="rainbow-text">Profil</span></h2>
+        <p className="profile-edit-sub">Zeig Berlin wer du bist. Ohne Filter.</p>
+        
+        <form onSubmit={saveProfile} className="profile-edit-form">
+          <div className="form-row">
+            <div className="form-group">
+              <label>Name</label>
+              <input value={profile.name} onChange={e => setProfile({...profile, name: e.target.value})} placeholder="Dein Name" required />
+            </div>
+            <div className="form-group" style={{ maxWidth: '100px' }}>
+              <label>Alter</label>
+              <input type="number" value={profile.age} onChange={e => setProfile({...profile, age: parseInt(e.target.value)})} min={18} max={99} />
+            </div>
+          </div>
+          
+          <div className="form-row">
+            <div className="form-group">
+              <label>Pronomen</label>
+              <input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns: e.target.value})} placeholder="z.B. she/they" />
+            </div>
+            <div className="form-group">
+              <label>Bezirk</label>
+              <select value={profile.district} onChange={e => setProfile({...profile, district: e.target.value})}>
+                {['Mitte', 'Kreuzberg', 'Neukölln', 'Friedrichshain', 'Prenzlauer Berg', 'Schöneberg', 'Charlottenburg'].map(d => (
+                   <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Aktueller Vibe</label>
+            <select value={profile.vibe} onChange={e => setProfile({...profile, vibe: e.target.value})}>
+              {['✦ Pure Hedonism', '✖ Kink & Chaos', '⛓ No Limits', '☠ Afterhour Survivor', '⟁ Silent Observer', '⚡ Craving Intensity'].map(v => (
+                 <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>Bio</label>
+            <textarea value={profile.bio} onChange={e => setProfile({...profile, bio: e.target.value})} placeholder="Was treibt dich an?" rows={3} maxLength={150} />
+            <div className="char-count">{profile.bio?.length || 0}/150</div>
+          </div>
+
+          <div className="form-group">
+            <label>Tags (max 3)</label>
+            <div className="tags-selector">
+              {AVAILABLE_TAGS.map(tag => {
+                const isActive = profile.tags?.includes(tag);
+                return (
+                  <button 
+                    key={tag} type="button" 
+                    onClick={() => toggleTag(tag)}
+                    className={`tag-btn ${isActive ? 'active' : ''}`}
+                    style={isActive ? { borderColor: 'var(--iris)', color: '#fff', background: 'rgba(124,58,237,0.15)' } : {}}
+                  >
+                    #{tag}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px', cursor: 'pointer', textTransform: 'none', color: 'rgba(240,238,255,0.8)' }}>
+              <input 
+                type="checkbox" 
+                checked={isAdult} 
+                onChange={e => setIsAdult(e.target.checked)} 
+                required 
+                style={{ width: '18px', height: '18px', accentColor: 'var(--iris)' }}
+              />
+              Ich bestätige, dass ich über 18 Jahre alt bin.*
+            </label>
+          </div>
+
+          <button type="submit" className="btn-rainbow btn-w-full" disabled={loading || !isAdult}>
+            {loading ? 'Speichern...' : (success ? 'Gespeichert!' : 'Profil Aktualisieren')}
+          </button>
+        </form>
+      </motion.div>
+    </main>
+  );
+}
+
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const [view, setView] = useState<View>('landing')
-  const [profiles, setProfiles] = useState<Profile[]>(MOCK_PROFILES)
+  const [profiles, setProfiles] = useState<Profile[]>([])
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
 
   useEffect(() => {
@@ -711,7 +983,9 @@ export default function App() {
     }
     initAuth()
 
-    const fetchProfiles = async () => {
+      const fetchProfiles = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -720,7 +994,9 @@ export default function App() {
       if (error) {
         console.error('Error fetching profiles:', error)
       } else if (data && data.length > 0) {
-        const formatted: Profile[] = data.map((p: any) => ({
+        const formatted: Profile[] = data
+          .filter((p: any) => !session ? true : p.id !== session.user.id)
+          .map((p: any) => ({
           id: p.id,
           name: p.name,
           age: p.age,
@@ -767,6 +1043,11 @@ export default function App() {
         {view === 'chat' && (
           <motion.div key="chat" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
             <ChatView profiles={profiles} />
+          </motion.div>
+        )}
+        {view === 'my-profile' && (
+          <motion.div key="my-profile" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
+            <MyProfileView />
           </motion.div>
         )}
       </AnimatePresence>

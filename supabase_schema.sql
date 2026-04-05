@@ -39,3 +39,27 @@ ON public.messages FOR INSERT WITH CHECK (auth.uid() = sender_id);
 
 CREATE POLICY "Users can see their own messages" 
 ON public.messages FOR SELECT USING (auth.uid() = sender_id OR auth.uid()::uuid = recipient_id::uuid);
+
+CREATE POLICY "Users can insert their own profile" 
+ON public.profiles FOR INSERT WITH CHECK (auth.uid()::uuid = id);
+
+CREATE POLICY "Users can update their own profile" 
+ON public.profiles FOR UPDATE USING (auth.uid()::uuid = id);
+
+-- 5. SWIPES TABLE (Likes / Skips)
+CREATE TABLE public.swipes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  target_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  action TEXT NOT NULL CHECK (action IN ('like', 'skip')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  UNIQUE(actor_id, target_id)
+);
+
+ALTER TABLE public.swipes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can insert their own swipes" 
+ON public.swipes FOR INSERT WITH CHECK (auth.uid()::uuid = actor_id);
+
+CREATE POLICY "Users can read their own interactions" 
+ON public.swipes FOR SELECT USING (auth.uid()::uuid = actor_id OR auth.uid()::uuid = target_id);
